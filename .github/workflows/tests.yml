@@ -1,0 +1,61 @@
+name: Tests
+
+# Тестовый стек (tests/README.md): smoke — health образа (одна загрузка),
+# matrix — каждый бандловый плагин в изоляции (35 загрузок), bats —
+# авторизованный обход UI поверх dovecot-фикстуры.
+# PR: только smoke — дешёвый гейт, дублировать сборку Dockerfile не нужно
+# (её валидирует build-джоб release.yml на обеих арках). Push в main,
+# nightly schedule и ручной dispatch: полный набор; nightly заодно страхует
+# .extra-плагины от деградации их moving-мастеров.
+# Образуется тот же rc-test:local, что и локально (`make test-img`), образ
+# никуда не пушится.
+
+on:
+  pull_request:
+    branches: ["main"]
+  push:
+    branches: ["main"]
+  schedule:
+    - cron: "30 6 * * *"   # после build-schedule 06:00, чтобы не конкурировать за кэш
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build test image
+        run: make test-img
+
+      - name: Smoke
+        run: make test
+
+  full-suite:
+    # дорогой набор только вне PR: на PR достаточно smoke-гейта
+    if: github.event_name != 'pull_request'
+    needs: smoke
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install bats
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq bats
+
+      - name: Build test image
+        run: make test-img
+
+      - name: Per-plugin matrix
+        run: make test-matrix
+
+      - name: Dovecot stand crawl
+        run: make test-integration
