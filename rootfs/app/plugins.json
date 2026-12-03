@@ -7,7 +7,7 @@
         "account_details"
     ],
     "extra": [
-        "SS88UK/roundcube-easy-unsubscribe",
+        "Neoboffin/roundcube-easy-unsubscribe",
         "alexandregz/twofactor_gauthenticator"
     ]
 }
