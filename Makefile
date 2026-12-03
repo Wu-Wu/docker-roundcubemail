@@ -21,5 +21,22 @@ build:
 	@echo "IMAGE: $(IMAGE)"
 	@docker buildx build -D -t $(IMAGE) --platform $(PLATFORM) --push $(BUILD_ARGS) .
 
+# --- tests (see tests/README.md) ------------------------------------------------
+TEST_IMAGE ?= rc-test:local
+
+test-img:
+	docker build -q -t $(TEST_IMAGE) $(BUILD_ARGS) .
+
+test: 
+	SMOKE_IMAGE=$(TEST_IMAGE) EXPECT_VERSION=$(VERSION) tests/smoke.sh
+
+test-matrix: 
+	SMOKE_IMAGE=$(TEST_IMAGE) tests/matrix.sh
+
+test-integration: test-img 
+	SMOKE_IMAGE=$(TEST_IMAGE) bats tests/bats/20_crawl.bats
+
+test-all: test-img test test-matrix test-integration
+
 purge:
 	rm -rf x/config/* x/config/.migrations x/data/*
