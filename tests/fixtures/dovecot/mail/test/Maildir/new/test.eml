@@ -1,0 +1,11 @@
+From: friend@example.com
+To: test@localhost
+Subject: fixture mail with List-Unsubscribe
+List-Unsubscribe: <https://example.com/unsub>, <mailto:unsub@example.com>
+Message-ID: <fixture-1@example.com>
+Date: Sat, 22 Nov 2026 12:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+A plain-text fixture message for matrix-crawl tests.
+Its List-Unsubscribe header drives the easy_unsubscribe button assert.
