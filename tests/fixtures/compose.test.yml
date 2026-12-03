@@ -1,0 +1,43 @@
+# Test stand: webmail + dovecot with one seeded mailbox.
+#   docker compose -f tests/fixtures/compose.test.yml up -d --build
+#   webmail: http://127.0.0.1:8123  (user test / password testpass)
+name: rc-test
+
+services:
+  roundcube:
+    # pre-built by `make test-img`; compose never builds it (a build without
+    # APP_VERSION would resolve upstream latest - 1.7.x - and break the stand)
+    image: ${SMOKE_IMAGE:-rc-test:local}
+    pull_policy: never
+    ports:
+      - "127.0.0.1:${SMOKE_PORT:-8123}:80"
+    environment:
+      ROUNDCUBEMAIL_IMAP_URL: imap://dovecot:143
+      ROUNDCUBEMAIL_DB_TYPE: sqlite
+    volumes:
+      - rc-config:/config
+      - rc-data:/data
+    depends_on:
+      dovecot:
+        condition: service_started
+      seed:
+        condition: service_completed_successfully
+
+  dovecot:
+    build:
+      context: ./dovecot
+    volumes:
+      - vmail:/var/vmail
+
+  # one-shot: copy the fixture mailbox onto the volume with vmail ownership
+  seed:
+    image: alpine:3.21
+    command: sh -c "cp -a /seed/. /vmail/ && chown -R 100:100 /vmail"
+    volumes:
+      - vmail:/vmail
+      - ./dovecot/mail:/seed:ro
+
+volumes:
+  vmail:
+  rc-config:
+  rc-data:
