@@ -17,7 +17,17 @@ TMP="$(mktemp -d)"
 BASE="http://127.0.0.1:${SMOKE_PORT}"
 fail=0
 
-cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; rm -rf "$TMP"; }
+# container writes into the bind mounts as abc(911); on CI runners the host
+# uid differs and a plain rm -rf fails - let a root container empty the tree
+# first, then drop the (host-owned) directory itself
+cleanup() {
+  docker rm -f "$NAME" >/dev/null 2>&1 || true
+  if [ -d "$TMP" ]; then
+    docker run --rm -v "$TMP:/scratch" --entrypoint sh "$SMOKE_IMAGE" \
+      -c 'rm -rf /scratch/* /scratch/.[!.]* 2>/dev/null; true' >/dev/null 2>&1 || true
+    rm -rf "$TMP" || true
+  fi
+}
 trap cleanup EXIT
 
 pass() { echo "PASS  $1"; }
