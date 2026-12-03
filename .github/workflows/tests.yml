@@ -1,14 +1,15 @@
 name: Tests
 
-# Тестовый стек (tests/README.md): smoke — health образа (одна загрузка),
-# matrix — каждый бандловый плагин в изоляции (35 загрузок), bats —
-# авторизованный обход UI поверх dovecot-фикстуры.
-# PR: только smoke — дешёвый гейт, дублировать сборку Dockerfile не нужно
-# (её валидирует build-джоб release.yml на обеих арках). Push в main,
-# nightly schedule и ручной dispatch: полный набор; nightly заодно страхует
-# .extra-плагины от деградации их moving-мастеров.
-# Образуется тот же rc-test:local, что и локально (`make test-img`), образ
-# никуда не пушится.
+# Test stack (tests/README.md): smoke - image health in one container boot,
+# matrix - every bundled plugin booted in isolation (35 boots), bats -
+# authorized UI crawl over the dovecot fixture stand.
+# PRs: smoke only, a cheap gate; the Dockerfile build is validated by the
+# release.yml build jobs on both arches and not duplicated here. Pushes to
+# main, the nightly schedule and manual dispatch run the full set; nightly
+# also acts as the early-warning net against regressions in the moving
+# .extra plugin masters.
+# The workflow builds the same rc-test:local as `make test-img` and never
+# pushes the image anywhere.
 
 on:
   pull_request:
@@ -16,7 +17,7 @@ on:
   push:
     branches: ["main"]
   schedule:
-    - cron: "30 6 * * *"   # после build-schedule 06:00, чтобы не конкурировать за кэш
+    - cron: "30 6 * * *"   # after the 06:00 build schedule, no cache contention
   workflow_dispatch:
 
 permissions:
@@ -33,8 +34,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # этот workflow и тестовые payload-ы едут отдельными PR: шаги
-      # пропускаются, пока tests/ нет в дереве (hashFiles разрешён в steps.if)
+      # this workflow and the tests/ payloads land as separate PRs: steps
+      # skip cleanly until the files are in the tree (hashFiles is allowed
+      # in steps.if only)
       - name: Build test image
         if: hashFiles('tests/smoke.sh') != ''
         run: make test-img
@@ -44,7 +46,7 @@ jobs:
         run: make test
 
   full-suite:
-    # дорогой набор только вне PR: на PR достаточно smoke-гейта
+    # the expensive set runs outside PRs only: PRs are gated by smoke
     if: github.event_name != 'pull_request'
     needs: smoke
     runs-on: ubuntu-24.04
