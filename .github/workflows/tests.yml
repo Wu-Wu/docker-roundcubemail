@@ -33,10 +33,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # этот workflow и тестовые payload-ы едут отдельными PR: шаги
+      # пропускаются, пока tests/ нет в дереве (hashFiles разрешён в steps.if)
       - name: Build test image
+        if: hashFiles('tests/smoke.sh') != ''
         run: make test-img
 
       - name: Smoke
+        if: hashFiles('tests/smoke.sh') != ''
         run: make test
 
   full-suite:
@@ -49,13 +53,17 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Install bats
+        if: hashFiles('tests/smoke.sh') != ''
         run: sudo apt-get update -qq && sudo apt-get install -y -qq bats
 
       - name: Build test image
+        if: hashFiles('tests/smoke.sh') != ''
         run: make test-img
 
       - name: Per-plugin matrix
+        if: hashFiles('tests/smoke.sh') != ''
         run: make test-matrix
 
       - name: Dovecot stand crawl
+        if: hashFiles('tests/smoke.sh') != ''
         run: make test-integration
