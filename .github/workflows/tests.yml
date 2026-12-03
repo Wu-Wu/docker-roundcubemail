@@ -1,0 +1,71 @@
+name: Tests
+
+# Test stack (tests/README.md): smoke - image health in one container boot,
+# matrix - every bundled plugin booted in isolation (35 boots), bats -
+# authorized UI crawl over the dovecot fixture stand.
+# PRs: smoke only, a cheap gate; the Dockerfile build is validated by the
+# release.yml build jobs on both arches and not duplicated here. Pushes to
+# main, the nightly schedule and manual dispatch run the full set; nightly
+# also acts as the early-warning net against regressions in the moving
+# .extra plugin masters.
+# The workflow builds the same rc-test:local as `make test-img` and never
+# pushes the image anywhere.
+
+on:
+  pull_request:
+    branches: ["main"]
+  push:
+    branches: ["main"]
+  schedule:
+    - cron: "30 6 * * *"   # after the 06:00 build schedule, no cache contention
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # this workflow and the tests/ payloads land as separate PRs: steps
+      # skip cleanly until the files are in the tree (hashFiles is allowed
+      # in steps.if only)
+      - name: Build test image
+        if: hashFiles('tests/smoke.sh') != ''
+        run: make test-img
+
+      - name: Smoke
+        if: hashFiles('tests/smoke.sh') != ''
+        run: make test
+
+  full-suite:
+    # the expensive set runs outside PRs only: PRs are gated by smoke
+    if: github.event_name != 'pull_request'
+    needs: smoke
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install bats
+        if: hashFiles('tests/smoke.sh') != ''
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq bats
+
+      - name: Build test image
+        if: hashFiles('tests/smoke.sh') != ''
+        run: make test-img
+
+      - name: Per-plugin matrix
+        if: hashFiles('tests/smoke.sh') != ''
+        run: make test-matrix
+
+      - name: Dovecot stand crawl
+        if: hashFiles('tests/smoke.sh') != ''
+        run: make test-integration
