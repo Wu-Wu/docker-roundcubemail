@@ -106,9 +106,31 @@ A plain `docker build .` also works. Build args: `APP_VERSION` (Roundcube
 release to install, e.g. `1.6.22`; empty means "latest release"),
 `BUILD_VERSION`, `BUILD_DATE`, `BUILD_REVISION`.
 
+## Testing
+
+The test stack lives in [`tests/`](tests/README.md); Docker is the only hard
+dependency (the end-to-end suite additionally needs `bats` and `oathtool`,
+`brew install bats-core oathtool` on macOS):
+
+```
+make test-img                # build the local test image (rc-test:local)
+make test                    # smoke: HTTP, version, plugin wiring, clean log
+make test-matrix             # every bundled plugin booted alone (35 boots)
+make test-integration        # bats: authorized crawl + TOTP 2FA over a dovecot stand
+make test-all                # all of the above against one build
+```
+
+The integration stand (`tests/fixtures/compose.test.yml`) serves webmail on
+`127.0.0.1:8123` against a one-mailbox dovecot fixture (`test`/`testpass`);
+it always runs the pre-built image, never builds the Dockerfile itself (the
+Make targets build it for you). The suites are hermetic — containers and
+volumes are removed on teardown, so the 2FA state tests flip does not leak.
+
 ## CI/CD
 
 Pushing a version tag (e.g. `1.6.22-re1`) triggers the workflow: it builds the
 multi-arch image, pushes it to `ghcr.io` and creates the GitHub release. A
 daily schedule re-checks for tags that were missed, and pull requests build
-the image without publishing.
+the image without publishing. A separate tests workflow runs the smoke suite
+on every pull request and the full matrix + bats suite on `main` pushes and
+nightly (`make` targets as above).
