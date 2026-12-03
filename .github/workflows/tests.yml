@@ -54,9 +54,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Install bats
+      - name: Install bats and oathtool
         if: hashFiles('tests/smoke.sh') != ''
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq bats
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq bats oathtool
 
       - name: Build test image
         if: hashFiles('tests/smoke.sh') != ''

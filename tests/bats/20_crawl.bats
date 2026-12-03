@@ -54,6 +54,5 @@ setup() { JAR="$BATS_FILE_TMPDIR/cookies"; }
   curl -s "$BASE/?_task=login" | grep -q "plugins/twofactor_gauthenticator/"
 }
 
-@test "2FA login with TOTP code" {
-  skip "enable_2fa settings helper lands in a follow-up"
-}
+# the TOTP 2FA flow lives in 30_twofactor.bats: it flips per-user state and
+# must not interleave with the crawl session
