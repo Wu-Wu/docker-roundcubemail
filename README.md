@@ -83,7 +83,7 @@ Bundled Roundcube plugins are loaded from `/data/plugins`. In addition, on
 first start the following plugins are downloaded from their GitHub `master`
 branches (list: `rootfs/app/plugins.json`):
 
-- `roundcube-easy-unsubscribe` (SS88UK)
+- `roundcube-easy-unsubscribe` (Neoboffin)
 - `twofactor_gauthenticator` (alexandregz) — enrollment is forced
 
 `enigma`, `database_attachments`, `redundant_attachments`, `persistent_login`
