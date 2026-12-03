@@ -34,7 +34,7 @@ test-matrix:
 	SMOKE_IMAGE=$(TEST_IMAGE) tests/matrix.sh
 
 test-integration: test-img 
-	SMOKE_IMAGE=$(TEST_IMAGE) bats tests/bats/20_crawl.bats
+	SMOKE_IMAGE=$(TEST_IMAGE) bats tests/bats/
 
 test-all: test-img test test-matrix test-integration
 
