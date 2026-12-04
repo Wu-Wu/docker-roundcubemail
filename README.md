@@ -61,6 +61,9 @@ mail variables is set. The standard linuxserver variables (`PUID`, `PGID`,
 | `/config` | generated Roundcube config (`/config/roundcubemail/*.inc.php`) and logs (`/config/log/roundcubemail`) |
 | `/data` | mutable app data: `plugins/`, `skins/`, `temp/`, `db/`, `enigma/` |
 
+To clone a live instance (both volume trees plus the database) into a staging
+copy on the same host, see [`contrib/rc-stage.sh`](contrib/rc-stage.sh).
+
 ## Configuration model
 
 On first start the container generates `/config/roundcubemail/`:
