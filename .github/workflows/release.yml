@@ -160,21 +160,19 @@ jobs:
       - name: Smoke test (native ${{ matrix.arch }})
         run: |
           # контракт потребителя: PHP-модули, которые Dockerfile обещает
-          # roundcube, на месте и загружаются; сам roundcube провалидирован;
-          # словарь aspell для ru виден pspell. Провал — до всякого пуша.
+          # roundcube, на месте и загружаются; сам roundcube провалидирован.
+          # Провал — до всякого пуша.
           set -eu
           IMG="$IMAGE_GHCR:${{ steps.args.outputs.tag }}-${{ matrix.arch }}"
-          docker run --rm --entrypoint /usr/bin/php83 "$IMG" -m \
+          docker run --rm --entrypoint /usr/bin/php85 "$IMG" -m \
             | grep -qxF dom
-          docker run --rm --entrypoint /usr/bin/php83 "$IMG" -m \
+          docker run --rm --entrypoint /usr/bin/php85 "$IMG" -m \
             | grep -qxF intl
-          docker run --rm --entrypoint /usr/bin/php83 "$IMG" -m \
-            | grep -qxF pspell
-          docker run --rm --entrypoint /usr/bin/php83 "$IMG" -m \
+          docker run --rm --entrypoint /usr/bin/php85 "$IMG" -m \
             | grep -qxF imagick
-          docker run --rm --entrypoint /usr/bin/php83 "$IMG" -m \
+          docker run --rm --entrypoint /usr/bin/php85 "$IMG" -m \
             | grep -qxF redis
-          docker run --rm --entrypoint /usr/bin/php83 "$IMG" -r \
+          docker run --rm --entrypoint /usr/bin/php85 "$IMG" -r \
             'exit(is_file("/app/www/src/index.php") && is_dir("/app/www/src/program") ? 0 : 1);'
           echo "smoke ok on ${{ matrix.arch }}"
 
