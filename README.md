@@ -104,7 +104,11 @@ plugin that a newer image dropped from the bundle therefore stays active
 until you remove its directory from `/data/plugins`. To toggle a plugin
 without deleting anything, add or remove its name in the `plugins_disabled`
 list in `/config/roundcubemail/plugins.inc.php` - once created, that file
-belongs to you and is never regenerated.
+belongs to you and is never regenerated. `plugins_disabled` is this image's
+key, interpreted only by that generated include: Roundcube itself loads
+exactly `$config['plugins']`. In `custom.inc.php`, which Roundcube includes
+last, disable a plugin the native way -
+`$config['plugins'] = array_diff($config['plugins'], ['name']);`.
 
 To refresh the extra plugins on a running container from their `master`
 branches (files only; `extra.inc.php` keeps the names it was generated
