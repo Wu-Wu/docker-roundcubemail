@@ -1,5 +1,5 @@
 VERSION ?= 1.6.22
-SUFFIX ?= re3
+SUFFIX ?= re4
 
 REGISTRY ?= cr.v.zyxmasta.net
 REPOSITORY ?= utils
