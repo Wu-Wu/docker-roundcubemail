@@ -1,6 +1,6 @@
 # Minimal IMAP for the test stand (plaintext, single user).
-# Alpine brings dovecot packaged with the vmail user (uid/gid 100), which the
-# stand's static userdb and the seed service both rely on.
+# Alpine 3.24 ships dovecot 2.4; the fixture runs as numeric uid/gid 100 -
+# the seed service chowns the volume accordingly, no vmail user is needed.
 FROM alpine:3.24
 RUN apk add --no-cache dovecot
 COPY dovecot.conf /etc/dovecot/dovecot.conf
