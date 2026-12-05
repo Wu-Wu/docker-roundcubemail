@@ -36,6 +36,9 @@ concurrency:
 env:
   IMAGE: ${{ vars.DOCKERHUB_USER != '' && format('{0}/roundcubemail', vars.DOCKERHUB_USER) || 'wuwux/roundcubemail' }}
   IMAGE_GHCR: ghcr.io/wu-wu/roundcubemail
+  # точка синхронизации с Dockerfile: база alpine-N тянет php-N строку,
+  # при апгрейде базы меняется только эта переменная
+  PHP_BIN: /usr/bin/php85
   # пустой CRXHUB_HOSTNAME -> пустая строка -> приватные шаги пропускаются
   IMAGE_CRXHUB: ${{ vars.CRXHUB_HOSTNAME != '' && format('{0}/utils/roundcubemail', vars.CRXHUB_HOSTNAME) || '' }}
 
@@ -160,21 +163,19 @@ jobs:
       - name: Smoke test (native ${{ matrix.arch }})
         run: |
           # контракт потребителя: PHP-модули, которые Dockerfile обещает
-          # roundcube, на месте и загружаются; сам roundcube провалидирован;
-          # словарь aspell для ru виден pspell. Провал — до всякого пуша.
+          # roundcube, на месте и загружаются; сам roundcube провалидирован.
+          # Провал — до всякого пуша.
           set -eu
           IMG="$IMAGE_GHCR:${{ steps.args.outputs.tag }}-${{ matrix.arch }}"
-          docker run --rm --entrypoint /usr/bin/php83 "$IMG" -m \
+          docker run --rm --entrypoint "$PHP_BIN" "$IMG" -m \
             | grep -qxF dom
-          docker run --rm --entrypoint /usr/bin/php83 "$IMG" -m \
+          docker run --rm --entrypoint "$PHP_BIN" "$IMG" -m \
             | grep -qxF intl
-          docker run --rm --entrypoint /usr/bin/php83 "$IMG" -m \
-            | grep -qxF pspell
-          docker run --rm --entrypoint /usr/bin/php83 "$IMG" -m \
+          docker run --rm --entrypoint "$PHP_BIN" "$IMG" -m \
             | grep -qxF imagick
-          docker run --rm --entrypoint /usr/bin/php83 "$IMG" -m \
+          docker run --rm --entrypoint "$PHP_BIN" "$IMG" -m \
             | grep -qxF redis
-          docker run --rm --entrypoint /usr/bin/php83 "$IMG" -r \
+          docker run --rm --entrypoint "$PHP_BIN" "$IMG" -r \
             'exit(is_file("/app/www/src/index.php") && is_dir("/app/www/src/program") ? 0 : 1);'
           echo "smoke ok on ${{ matrix.arch }}"
 

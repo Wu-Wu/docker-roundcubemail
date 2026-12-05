@@ -101,7 +101,7 @@ tfa_save() {  # $1 = 1/0; JAR must be authenticated. The effect is asserted by
 }
 
 tfa_prefs() {  # serialized user prefs mentioning the plugin (sqlite fixture)
-  exec_in php83 -r '$p = new PDO("sqlite:/data/db/roundcubemail.db"); foreach ($p->query("SELECT preferences FROM users") as $r) { if (strpos($r["preferences"], "twofactor_gauthenticator") !== false) echo $r["preferences"]; }'
+  exec_in php85 -r '$p = new PDO("sqlite:/data/db/roundcubemail.db"); foreach ($p->query("SELECT preferences FROM users") as $r) { if (strpos($r["preferences"], "twofactor_gauthenticator") !== false) echo $r["preferences"]; }'
 }
 
 tfa_challenge() {  # $1 jar; password step while 2FA is on; echoes the page it
