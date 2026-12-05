@@ -31,7 +31,7 @@ services:
 
   # one-shot: copy the fixture mailbox onto the volume with vmail ownership
   seed:
-    image: alpine:3.21
+    image: alpine:3.24
     command: sh -c "cp -a /seed/. /vmail/ && chown -R 100:100 /vmail"
     volumes:
       - vmail:/vmail

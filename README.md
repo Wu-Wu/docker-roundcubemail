@@ -2,7 +2,7 @@
 
 Docker image for [Roundcube Webmail](https://roundcube.net), built on top of
 [linuxserver/baseimage-alpine-nginx](https://github.com/linuxserver/docker-baseimage-alpine-nginx)
-(s6-overlay, nginx, PHP 8.3-fpm, Alpine 3.21).
+(s6-overlay, nginx, PHP 8.5-fpm, Alpine 3.24).
 
 The Roundcube release tarball is GPG-verified against the official release key
 during the image build.
@@ -72,8 +72,8 @@ On first start the container generates `/config/roundcubemail/`:
 - `db.inc.php`, `mail.inc.php` — from the environment variables above
 - `logging.inc.php` — file logging, debug enabled
 - `plugins.inc.php`, `extra.inc.php` — see [Plugins](#plugins)
-- `custom.inc.php` — image defaults (elastic skin, pspell spellchecker with
-  en/ru dictionaries, `temp_dir`, 2FA enrollment, …)
+- `custom.inc.php` — image defaults (elastic skin, `temp_dir`, 2FA
+  enrollment, …)
 
 `config.inc.php` only `include`s those files. **Existing files are never
 overwritten**, so put your own overrides into `custom.inc.php` (or a separate

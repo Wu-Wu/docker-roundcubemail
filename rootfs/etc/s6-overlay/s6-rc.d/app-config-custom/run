@@ -13,13 +13,6 @@ if [[ ! -f /config/roundcubemail/custom.inc.php ]]; then
 \$config['skin'] = 'elastic';
 \$config['request_path'] = '/';
 \$config['enigma_pgp_homedir'] = '/data/enigma';
-// Spellchecker
-\$config['enable_spellcheck'] = true;
-\$config['spellcheck_engine'] = 'pspell';
-\$config['spellcheck_languages'] = [
-    'en' => 'English',
-    'ru' => 'Russian',
-];
 // 2FA (twofactor_gauthenticator)
 \$config['force_enrollment_users'] = true;
 // ZipDownload
