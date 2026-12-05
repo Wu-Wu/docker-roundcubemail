@@ -4,7 +4,9 @@ Two bash suites (only dependency: docker) plus bats for the authorized crawl:
 
     tests/smoke.sh     health of a build: HTTP, version, plugin wiring, clean log
     tests/matrix.sh    per-plugin init matrix (each bundled plugin boots alone)
-    tests/bats/        authorized crawl + TOTP 2FA flow over a dovecot stand
+    tests/bats/        authorized crawl, TOTP 2FA flow and the volume
+                       upgrade path (image-refresh plugin sync, plugins
+                       list migration) over a dovecot stand
                        (brew: bats-core, oathtool)
 
 Run everything against a local build:

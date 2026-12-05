@@ -1,14 +1,14 @@
 #!/bin/bash
 # update_extra_plugins.sh - re-download the extra plugins listed in
 # /app/plugins.json (".extra") from GitHub "master" and replace their
-# installed copies under /data/plugins/.
+# installed copies under /data/plugins/. Repos newly ADDED to .extra are
+# installed as well; the runtime-discovered plugins.inc.php loads them on
+# the next request, no config regeneration needed.
 #
 #   docker exec <container> bin/update_extra_plugins.sh
 #
-# Scope: plugin files only. The enabled-plugins list lives in
-# /config/roundcubemail/extra.inc.php which is generated once at first start
-# and never rewritten - if a repo was ADDED to .extra and is not installed
-# yet, remove extra.inc.php and restart the container to regenerate it.
+# Scope: plugin files only; the enabled list itself lives in
+# /config/roundcubemail/ (generated, runtime-discovered).
 
 set -u
 
@@ -47,8 +47,7 @@ for repo in $(jq -r '.extra[] // empty' /app/plugins.json); do
     fi
 
     if [[ ! -d "/data/plugins/${name}" ]]; then
-        echo "--- not installed, skipped: ${name} (regenerate extra.inc.php to add it)"
-        continue
+        echo "--- not installed yet, adding: ${name}"
     fi
 
     if ! rsync -rlD --delete "${dest}/" "/data/plugins/${name}/"; then
