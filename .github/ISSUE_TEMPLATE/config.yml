@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://github.com/Wu-Wu/docker-roundcubemail/blob/main/README.md
+    about: Environment variables, volumes, configuration model, CI/CD
+  - name: Testing stack
+    url: https://github.com/Wu-Wu/docker-roundcubemail/blob/main/tests/README.md
+    about: Smoke, per-plugin matrix, dovecot stand crawl and TOTP 2FA suites
+  - name: Security vulnerability
+    url: https://github.com/Wu-Wu/docker-roundcubemail/security/advisories/new
+    about: Private vulnerability reporting, please no public issues
