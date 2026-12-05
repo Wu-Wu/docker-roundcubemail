@@ -54,18 +54,18 @@ EOF
 }
 
 @test "plugins_disabled list controls loading" {
-  exec_in php - <<'PHP'
+  exec_in php <<'PHP'
 <?php
 $f = "/config/roundcubemail/plugins.inc.php";
 $s = file_get_contents($f);
 file_put_contents($f, str_replace(
-    "plugins_disabled] = [",
-    "plugins_disabled] = [\n    'zipdownload',",
+    "plugins_disabled'] = [",
+    "plugins_disabled'] = [\n    'zipdownload',",
     $s
 ));
 PHP
   recreate_web
-  run exec_in php - <<'PHP'
+  run exec_in php <<'PHP'
 <?php
 $config = ["plugins" => []];
 include "/config/roundcubemail/plugins.inc.php";
@@ -73,13 +73,13 @@ echo in_array("zipdownload", $config["plugins"]) ? "YES" : "NO";
 PHP
   [ "$output" = "NO" ]
   # put the file back so later tests see the stock state
-  exec_in php - <<'PHP'
+  exec_in php <<'PHP'
 <?php
 $f = "/config/roundcubemail/plugins.inc.php";
 $s = file_get_contents($f);
 file_put_contents($f, str_replace(
-    "plugins_disabled] = [\n    'zipdownload',",
-    "plugins_disabled] = [",
+    "plugins_disabled'] = [\n    'zipdownload',",
+    "plugins_disabled'] = [",
     $s
 ));
 PHP
