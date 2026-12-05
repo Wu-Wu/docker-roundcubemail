@@ -7,23 +7,24 @@ WEB_SVC=roundcube
 IMAP_USER=test
 IMAP_PASS=testpass
 
-stand_up() {
-  docker compose -f "$COMPOSE_FILE" up -d
+wait_web() {
   # first container init clones .extra plugins from GitHub: allow generous time;
-  # readiness marker is rcmail (the lsio fallback stub page answers 200 too)
-  for _ in $(seq 1 180); do
-    curl -s "$BASE/?_task=login" | grep -q rcmail && break
-    sleep 1
-  done
+  # readiness marker is rcmail (the lsio fallback stub page answers 200 too).
   # .extra plugins install asynchronously and opcache revalidates with a delay:
-  # gate on the rendered state the tests assert, or plugin tests race the init
-  for _ in $(seq 1 120); do
+  # gate on the rendered state the tests assert (twofactor assets imply rcmail),
+  # or plugin tests race the init
+  for _ in $(seq 1 300); do
     curl -s "$BASE/?_task=login" | grep -q "plugins/twofactor_gauthenticator/" && return 0
     sleep 1
   done
   echo "stand not ready (twofactor assets never rendered)" >&3
   docker compose -f "$COMPOSE_FILE" logs --tail 40 >&3 || true
   return 1
+}
+
+stand_up() {
+  docker compose -f "$COMPOSE_FILE" up -d
+  wait_web
 }
 
 stand_down() { docker compose -f "$COMPOSE_FILE" down -v --remove-orphans; }
