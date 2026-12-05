@@ -57,4 +57,23 @@ else
     echo "*** plugins config exists. SKIPPED"
 fi
 
+# extra.inc.php freezes the list of plugins the image downloaded as extras at
+# first start and is merged after plugins.inc.php, so plugins a later image
+# revision moved to the disabled list (their upstream repos are archived)
+# would keep loading from it. Drop exactly those names, once, with a backup.
+e=/config/roundcubemail/extra.inc.php
+if [[ -f "$e" ]]; then
+    legacy=""
+    for name in $(jq -r '.disabled[] // empty' /app/plugins.json); do
+        grep -qE "'${name}'[[:space:]]*," "$e" && legacy="${legacy} ${name}"
+    done
+    if [[ -n "$legacy" ]]; then
+        echo "*** filtering plugins_disabled out of extra.inc.php"
+        cp -n "$e" "$e.orig"
+        for name in $legacy; do
+            sed -i "/'${name}'[[:space:]]*,/d" "$e"
+        done
+    fi
+fi
+
 ensure_included "plugins"
