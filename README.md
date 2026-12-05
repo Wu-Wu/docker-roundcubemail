@@ -10,7 +10,7 @@ during the image build.
 ## Images
 
 - Registry: [`ghcr.io/wu-wu/roundcubemail`](https://github.com/Wu-Wu/docker-roundcubemail/pkgs/container/roundcubemail)
-- Tags: `<roundcube-version>-re<N>` (e.g. `1.6.22-re2`) plus `latest`
+- Tags: `<roundcube-version>-re<N>` (e.g. `1.6.22-re3`) plus `latest`
 - Architectures: `linux/amd64`, `linux/arm64`
 
 The `-re<N>` suffix is a revision of the image itself: bumping it rebuilds the
@@ -150,7 +150,7 @@ volumes are removed on teardown, so the 2FA state tests flip does not leak.
 
 ## CI/CD
 
-Pushing a version tag (e.g. `1.6.22-re2`) triggers the workflow: it builds the
+Pushing a version tag (e.g. `1.6.22-re3`) triggers the workflow: it builds the
 multi-arch image, pushes it to `ghcr.io` and creates the GitHub release. A
 daily schedule re-checks for tags that were missed, and pull requests build
 the image without publishing. A separate tests workflow runs the smoke suite
