@@ -74,7 +74,7 @@ EOT
 \$config['plugins'] = array_filter(
     array_unique(
         array_merge(
-            \$config['plugins'],
+            \$config['plugins'] ?? [],
             \$config['plugins_extra'],
         )
     )
