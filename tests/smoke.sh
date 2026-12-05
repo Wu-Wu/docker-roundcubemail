@@ -73,21 +73,21 @@ else
   pass "RCMAIL_VERSION=$ver"
 fi
 
-# plugin wiring: extras enabled, disabled list commented out (bare names == dir names)
-# NB: busybox grep has no \s - use [[:space:]] classes only
+# plugin wiring: evaluate the merged enabled-plugin list the config produces
+# (php evaluates plugins.inc.php + extra.inc.php), so the check does not care
+# whether the list is static or runtime-discovered
+enabled="$(docker exec "$NAME" php -r '$config = ["plugins" => []]; include "/config/roundcubemail/plugins.inc.php"; include "/config/roundcubemail/extra.inc.php"; echo implode(" ", $config["plugins"]);')"
 for p in easy_unsubscribe twofactor_gauthenticator; do
-  if docker exec "$NAME" grep -qE "^[[:space:]]*'${p}'," /config/roundcubemail/extra.inc.php; then
-    pass "plugin enabled: $p"
-  else
-    fail "plugin enabled: $p"
-  fi
+  case " ${enabled} " in
+    *" ${p} "*) pass "plugin enabled: $p" ;;
+    *) fail "plugin enabled: $p" ;;
+  esac
 done
 for p in $(docker exec "$NAME" jq -r '.disabled[] // empty' /app/plugins.json); do
-  if docker exec "$NAME" grep -qE "^[[:space:]]*'${p}'," /config/roundcubemail/plugins.inc.php; then
-    fail "plugin disabled: $p"
-  else
-    pass "plugin disabled: $p"
-  fi
+  case " ${enabled} " in
+    *" ${p} "*) fail "plugin disabled: $p" ;;
+    *) pass "plugin disabled: $p" ;;
+  esac
 done
 
 # twofactor hook must render into the login page (JS is only referenced when

@@ -11,6 +11,14 @@ if [[ ! -f /app/www/public/index.php ]]; then
     for dir in plugins skins; do
         if [ -z "$(ls -A /data/${dir} 2>/dev/null)" ]; then
             rsync -rlD --include "/${dir}" --exclude '/*' /app/www/src/ /data/
+        else
+            # volume from an older image: refresh the bundled content from this
+            # image so plugins/skins do not stay at the version the volume was
+            # initialized with. Only directories this image bundles are touched;
+            # extra and user-provided plugins are left alone.
+            for src in "/app/www/src/${dir}"/*/; do
+                rsync -rlD --delete "${src}" "/data/${dir}/$(basename "${src}")/"
+            done
         fi
 
         if [ "$(readlink /app/www/public/${dir})" != "/data/${dir}" ]; then
