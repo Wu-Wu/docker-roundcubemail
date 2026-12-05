@@ -101,7 +101,10 @@ image does not ship - extra and user-provided plugins - are left untouched.
 The enabled set is discovered from the volume at runtime: plugin directories
 carrying a `composer.json` are loaded, except the disabled names above. A
 plugin that a newer image dropped from the bundle therefore stays active
-until you remove its directory from `/data/plugins`. To toggle a plugin
+until you remove its directory from `/data/plugins`. Plugins that an older
+image revision downloaded as extras and a newer one later disabled are
+dropped from the frozen `extra.inc.php` on upgrade, previous file kept as
+`extra.inc.php.orig`. To toggle a plugin
 without deleting anything, add or remove its name in the `plugins_disabled`
 list in `/config/roundcubemail/plugins.inc.php` - once created, that file
 belongs to you and is never regenerated. `plugins_disabled` is this image's

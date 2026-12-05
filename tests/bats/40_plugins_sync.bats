@@ -53,6 +53,35 @@ EOF
   ! exec_in grep -q "'zipdownload'," /config/roundcubemail/plugins.inc.php
 }
 
+@test "legacy extra.inc.php loses plugins the image later disabled" {
+  # stock state: no legacy cleanup has happened
+  exec_in sh -c 'test ! -e /config/roundcubemail/extra.inc.php.orig'
+  # reproduce a volume first initialized when persistent_login/account_details
+  # were image-downloaded extras, before later revisions disabled them
+  exec_in php <<'PHP'
+<?php
+$f = "/config/roundcubemail/extra.inc.php";
+$s = file_get_contents($f);
+file_put_contents($f, str_replace(
+    "plugins_extra'] = [",
+    "plugins_extra'] = [\n    'persistent_login', // v1.0.2\n    'account_details', // v1.0.0",
+    $s
+));
+PHP
+  recreate_web
+  exec_in grep -q "'persistent_login'," /config/roundcubemail/extra.inc.php.orig
+  ! exec_in grep -q "persistent_login\|account_details" /config/roundcubemail/extra.inc.php
+  # the merged list must not load them either
+  run exec_in php <<'PHP'
+<?php
+$config = ["plugins" => []];
+include "/config/roundcubemail/plugins.inc.php";
+include "/config/roundcubemail/extra.inc.php";
+echo in_array("persistent_login", $config["plugins"]) ? "YES" : "NO";
+PHP
+  [ "$output" = "NO" ]
+}
+
 @test "plugins_disabled list controls loading" {
   exec_in php <<'PHP'
 <?php
