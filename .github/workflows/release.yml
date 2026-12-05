@@ -1,20 +1,22 @@
 name: Build and Release
 
-# Публикация: git tag <app>-re<N> -> сборка на нативных раннерах обеих арок ->
-# мультиарх-манифест <tag> и latest в docker.io/<DOCKERHUB_USER>/roundcubemail
-# и в ghcr.io/wu-wu/roundcubemail (пуш встроенным GITHUB_TOKEN, секреты не нужны).
-# Требуется заранее: secret DOCKERHUB_TOKEN (read/write PAT) и variable
-# DOCKERHUB_USER (namespace на hub.docker.com). Логин держим именно
-# переменой: значение любого registered secret Actions вымарывает ***
-# во всех логах и step summary, включая имена образов в summary.
-# Опционально (приватный registry за docker_auth): variables
-# CRXHUB_HOSTNAME/CRXHUB_USERNAME + secret CRXHUB_PASSWORD. В него publish
-# льёт только мультиарх-манифесты (<tag>/latest, исходники — ghcr arch-теги),
-# в Step Summary и release notes он не упоминается намеренно. Это best-effort:
-# сбой приватного реестра даёт ::warning::/красный шаг и не валит пайплайн.
-# CRXHUB_HOSTNAME пуст -> приватные шаги пропускаются.
-# PR собирают без публикации; ежедневный schedule страхует теги, пропущенные
-# push-событием (needs_build=false, когда образ тега уже в ghcr).
+# Publish flow: git tag <app>-re<N> -> build on native runners for both
+# architectures -> multi-arch manifest <tag> plus latest into
+# docker.io/<DOCKERHUB_USER>/roundcubemail and into
+# ghcr.io/wu-wu/roundcubemail (pushed with the built-in GITHUB_TOKEN, no
+# secrets needed). Required upfront: secret DOCKERHUB_TOKEN (read/write PAT)
+# and variable DOCKERHUB_USER (namespace on hub.docker.com). The login is
+# kept as a variable on purpose: Actions masks any registered secret value
+# as *** everywhere, including the image names in the step summary.
+# Optional (private registry behind docker_auth): variables
+# CRXHUB_HOSTNAME/CRXHUB_USERNAME + secret CRXHUB_PASSWORD. publish pushes
+# there multi-arch manifests only (<tag>/latest; the sources are the ghcr
+# arch tags), and it is deliberately not mentioned in the step summary or
+# the release notes. This is best-effort: a private registry failure yields
+# a ::warning::/red step and does not take the pipeline down. An empty
+# CRXHUB_HOSTNAME skips the private steps.
+# PRs build without publishing; the daily schedule insures tags missed by
+# the push event (needs_build=false when the tag's image is already in ghcr).
 
 on:
   push:
@@ -36,10 +38,10 @@ concurrency:
 env:
   IMAGE: ${{ vars.DOCKERHUB_USER != '' && format('{0}/roundcubemail', vars.DOCKERHUB_USER) || 'wuwux/roundcubemail' }}
   IMAGE_GHCR: ghcr.io/wu-wu/roundcubemail
-  # точка синхронизации с Dockerfile: база alpine-N тянет php-N строку,
-  # при апгрейде базы меняется только эта переменная
+  # sync point with the Dockerfile: the alpine-N base drives the php-N
+  # package line; upgrading the base changes only this variable
   PHP_BIN: /usr/bin/php85
-  # пустой CRXHUB_HOSTNAME -> пустая строка -> приватные шаги пропускаются
+  # empty CRXHUB_HOSTNAME -> empty string -> the private steps are skipped
   IMAGE_CRXHUB: ${{ vars.CRXHUB_HOSTNAME != '' && format('{0}/utils/roundcubemail', vars.CRXHUB_HOSTNAME) || '' }}
 
 jobs:
@@ -98,17 +100,17 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       needs.check-new-tag.outputs.needs_build == 'true'
     permissions:
-      packages: write   # пуш промежуточных -amd64/-arm64 в ghcr под GITHUB_TOKEN
+      packages: write   # pushes the intermediate -amd64/-arm64 to ghcr under GITHUB_TOKEN
     strategy:
-      fail-fast: false   # падение одной арки не отменяет вторую
+      fail-fast: false   # one arch failing does not cancel the other
       matrix:
         include:
           - arch: amd64
             runner: ubuntu-24.04
           - arch: arm64
-            runner: ubuntu-24.04-arm   # нативный arm64, бесплатно для публичных репо
+            runner: ubuntu-24.04-arm   # native arm64, free for public repos
     runs-on: ${{ matrix.runner }}
-    name: build (${{ matrix.arch }})   # стабильный context для required checks
+    name: build (${{ matrix.arch }})   # stable context for required checks
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -132,8 +134,9 @@ jobs:
         id: args
         run: |
           set -euo pipefail
-          # тег образа: push по тегу -> его имя; PR/dispatch -> sha-префикс
-          # (GITHUB_REF_NAME на PR это "N/merge", слэш недопустим в docker-теге)
+          # image tag: a tag push -> the tag itself; PR/dispatch -> sha prefix
+          # (GITHUB_REF_NAME on a PR is "N/merge", a slash is not a valid
+          # character in a docker tag)
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             tag="${GITHUB_REF_NAME}"
             app_version="${GITHUB_REF_NAME%%-*}"
@@ -162,9 +165,9 @@ jobs:
 
       - name: Smoke test (native ${{ matrix.arch }})
         run: |
-          # контракт потребителя: PHP-модули, которые Dockerfile обещает
-          # roundcube, на месте и загружаются; сам roundcube провалидирован.
-          # Провал — до всякого пуша.
+          # consumer contract: the PHP modules the Dockerfile promises to
+          # roundcube are present and load; roundcube itself is validated by
+          # the tests workflow. A failure here stops every push.
           set -eu
           IMG="$IMAGE_GHCR:${{ steps.args.outputs.tag }}-${{ matrix.arch }}"
           docker run --rm --entrypoint "$PHP_BIN" "$IMG" -m \
@@ -220,8 +223,8 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then TAG="${GITHUB_REF_NAME}"; else TAG="sha-${GITHUB_SHA::12}"; fi
-          # manual dispatch = smoke-build: публикуем только sha-<12>,
-          # latest двигает исключительно релизный push-тег
+          # manual dispatch = smoke-build: publish sha-<12> only;
+          # latest is moved exclusively by release push tags
           latest_hub=(); latest_ghcr=()
           if [[ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]]; then
             latest_hub=(-t "$IMAGE:latest"); latest_ghcr=(-t "$IMAGE_GHCR:latest")
@@ -232,9 +235,9 @@ jobs:
           docker buildx imagetools create \
             -t "$IMAGE_GHCR:$TAG" "${latest_ghcr[@]}" \
             "$IMAGE_GHCR:$TAG-amd64" "$IMAGE_GHCR:$TAG-arm64"
-          # приватный адресат — отдельным best-effort шагом ниже
+          # the private target is a separate best-effort step below
           {
-            echo "## Итог"
+            echo "## Result"
             echo '```'
             docker buildx imagetools inspect "$IMAGE:$TAG"
             echo '```'
@@ -245,12 +248,13 @@ jobs:
 
       - name: Publish private registry manifest (best-effort)
         if: vars.CRXHUB_HOSTNAME != ''
-        continue-on-error: true   # сбой приватного реестра не валит publish/release
+        continue-on-error: true   # a private registry failure does not take publish/release down
         run: |
           set -euo pipefail
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then TAG="${GITHUB_REF_NAME}"; else TAG="sha-${GITHUB_SHA::12}"; fi
-          # в crx уходят только мультиарх-манифесты; исходники — ghcr arch-теги,
-          # blobs копируются cross-registry, раздельных -amd64/-arm64 тегов в crx нет
+          # only multi-arch manifests go to crx; the sources are the ghcr
+          # arch tags, blobs are copied cross-registry - crx has no separate
+          # -amd64/-arm64 tags
           latest=()
           if [[ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]]; then latest=(-t "$IMAGE_CRXHUB:latest"); fi
           docker buildx imagetools create \
@@ -280,8 +284,9 @@ jobs:
           IMAGE_GHCR: ${{ env.IMAGE_GHCR }}
         run: |
           set -euo pipefail
-          # heredoc без кавычек: $-переменные нужны, но markdown-бэктики
-          # экранируем, иначе bash выполняет их как command substitution
+          # unquoted heredoc: the $ variables must expand, while the markdown
+          # backticks are escaped, or bash would run them as command
+          # substitutions
           cat > notes.md <<EOF
           Roundcube Webmail \`${TAG%%-*}\` (image revision \`${TAG}\`) — multi-arch amd64+arm64.
 
