@@ -53,6 +53,18 @@ EOF
   ! exec_in grep -q "'zipdownload'," /config/roundcubemail/plugins.inc.php
 }
 
+@test "generated config files evaluate without the loader context" {
+  # the merge chains must not fatal when the files are included standalone
+  # (manual evaluation); defaults.inc.php normally seeds plugins
+  run exec_in php <<'PHP'
+<?php
+include "/config/roundcubemail/plugins.inc.php";
+include "/config/roundcubemail/extra.inc.php";
+echo "OK";
+PHP
+  [ "$output" = "OK" ]
+}
+
 @test "legacy extra.inc.php loses plugins the image later disabled" {
   # stock state: no legacy cleanup has happened
   exec_in sh -c 'test ! -e /config/roundcubemail/extra.inc.php.orig'
