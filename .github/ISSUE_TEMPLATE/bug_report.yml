@@ -1,0 +1,56 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Before pasting logs: strip credentials, tokens, sessions and private
+        hostnames. If the problem is in Roundcube core (not the image),
+        report it upstream: https://roundcube.net
+  - type: input
+    id: version
+    attributes:
+      label: Image tag and digest
+      description: "`docker inspect --format '{{.Image}}' <container>` gives the digest"
+      placeholder: "1.6.22-re2 / sha256:…"
+    validations:
+      required: true
+  - type: dropdown
+    id: arch
+    attributes:
+      label: Architecture
+      options: [linux/amd64, linux/arm64, unsure]
+    validations:
+      required: true
+  - type: dropdown
+    id: db
+    attributes:
+      label: Database backend
+      options: [sqlite (default), MySQL/MariaDB, PostgreSQL, unsure]
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: What happened, and the shortest reproduction
+      placeholder: |
+        1. docker compose up with the env below
+        2. open …, click …
+        Expected: …  Actual: …
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: >
+        Container logs plus `/config/log/roundcubemail/` and `/data/logs/`
+        from the volume. Credentials stripped, please.
+      render: shell
+  - type: textarea
+    id: env
+    attributes:
+      label: Compose/env
+      description: "docker-compose.yml and roundcube.env, with secrets redacted"
+      render: yaml
