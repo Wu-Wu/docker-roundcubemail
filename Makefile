@@ -1,7 +1,7 @@
 VERSION ?= 1.6.22
 SUFFIX ?= re4
 
-REGISTRY ?= harbor.x.zyxmasta.net
+REGISTRY ?= harbor.v.zyxmasta.net
 REPOSITORY ?= ci-roundcubemail
 PROJECT ?= roundcubemail
 PLATFORM ?= linux/amd64,linux/arm64
