@@ -15,8 +15,20 @@ name: Build and Release
 # best-effort: a private registry failure yields a ::warning::/red step and
 # does not take the pipeline down. An empty PVTHUB_HOSTNAME skips the
 # private steps.
+# Tag grammar: stable <version>-re<N>; candidate <version>-re<N>-rc<M>.
+# A candidate builds and publishes to the private Harbor only and is marked
+# prerelease on GitHub; latest is never moved by a candidate. A stable tag
+# whose commit is exactly an existing candidate is published by promotion:
+# the candidate's digest is copied from Harbor to the public registries
+# without a rebuild, so the staged-verified image becomes the release
+# as-is. A stable tag with no candidate at its commit builds normally.
+# The revision-sync PR (Makefile SUFFIX, README, SECURITY, compose, issue
+# template) is cut once per revision cycle, before the first candidate;
+# documentation never references -rc tags, and a promoted stable image
+# keeps the candidate's baked BUILD_VERSION label (digest identity wins).
 # PRs build without publishing; the daily schedule insures tags missed by
-# the push event (needs_build=false when the tag's image is already in ghcr).
+# the push event (needs_build=false when the tag image is already out:
+# ghcr for stable tags, Harbor for candidates).
 
 on:
   push:
@@ -51,42 +63,98 @@ jobs:
       needs_build: ${{ steps.detect.outputs.needs_build }}
       tag: ${{ steps.detect.outputs.tag }}
       app_version: ${{ steps.detect.outputs.app_version }}
+      is_prerelease: ${{ steps.detect.outputs.is_prerelease }}
+      source_rc: ${{ steps.detect.outputs.source_rc }}
     steps:
       - name: Detect latest tag and whether its image exists
         id: detect
         env:
           GH_TOKEN: ${{ github.token }}
           IMAGE_GHCR: ${{ env.IMAGE_GHCR }}
+          IMAGE_PVTHUB: ${{ env.IMAGE_PVTHUB }}
+          PVTHUB_USERNAME: ${{ vars.PVTHUB_USERNAME }}
+          PVTHUB_TOKEN: ${{ secrets.PVTHUB_TOKEN }}
         run: |
           set -euo pipefail
+          # latest tag, ordered: a stable tag outranks its own -rcN candidates
+          # and higher -rcM outranks lower ones (plain sort -V would rank
+          # 1.6.22-re5-rc1 over 1.6.22-re5, and the insurance net must not
+          # stall on a candidate once the stable tag is out)
           tag=$(gh api "repos/${GITHUB_REPOSITORY}/tags?per_page=100" \
-                --paginate -q '.[].name' | sort -V | tail -n 1)
+                  --paginate -q '.[].name' \
+                | awk '{ if ($0 ~ /-rc[0-9]+$/) print $0 "-z1\t" $0; else print $0 "-z2\t" $0 }' \
+                | sort -V | tail -n 1 | cut -f2)
           if [ -z "${tag}" ]; then
             echo "No tags in the repository, nothing to build."
             echo "needs_build=false" >> "$GITHUB_OUTPUT"
+            echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # tag format: <app version>-re<N>; PR builds test the latest release
+          # tag format: <app version>-re<N> or <app version>-re<N>-rc<M>
           app_version="${tag%%-*}"
-          echo "Latest tag: ${tag} (roundcube ${app_version})"
-          # anonymous pull credentials: a 404 manifest means "not built yet"
-          ghcr_token=$(curl -fsSL \
-            "https://ghcr.io/token?service=ghcr.io&scope=repository:${IMAGE_GHCR#ghcr.io/}:pull" \
-            | jq -r .token)
-          code=$(curl -s -o /dev/null -w '%{http_code}' \
-            -H "Authorization: Bearer ${ghcr_token}" \
-            -H "Accept: application/vnd.oci.image.index.v1+json" \
-            "https://ghcr.io/v2/${IMAGE_GHCR#ghcr.io/}/manifests/${tag}")
+          case "${tag}" in
+            *-rc[0-9]*) prerelease=true ;;
+            *) prerelease=false ;;
+          esac
+          echo "Latest tag: ${tag} (roundcube ${app_version}, prerelease=${prerelease})"
+          if [ "${prerelease}" = "true" ]; then
+            # candidates live in the private Harbor only
+            if [ -z "${IMAGE_PVTHUB:-}" ]; then
+              echo "::warning::PVTHUB_HOSTNAME is not configured; a candidate tag cannot be checked or built."
+              {
+                echo "tag=${tag}"
+                echo "app_version=${app_version}"
+                echo "needs_build=false"
+                echo "is_prerelease=true"
+              } >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            host=${IMAGE_PVTHUB%%/*}
+            path=${IMAGE_PVTHUB#*/}
+            pvt_token=$(curl -fsSL -u "${PVTHUB_USERNAME}:${PVTHUB_TOKEN}" \
+              "https://${host}/service/token?service=harbor-registry&scope=repository:${path}:pull" \
+              | jq -r .token)
+            code=$(curl -s -o /dev/null -w '%{http_code}' \
+              -H "Authorization: Bearer ${pvt_token}" \
+              -H "Accept: application/vnd.oci.image.index.v1+json" \
+              "https://${host}/v2/${path}/manifests/${tag}")
+          else
+            # anonymous pull credentials: a 404 manifest means "not built yet"
+            ghcr_token=$(curl -fsSL \
+              "https://ghcr.io/token?service=ghcr.io&scope=repository:${IMAGE_GHCR#ghcr.io/}:pull" \
+              | jq -r .token)
+            code=$(curl -s -o /dev/null -w '%{http_code}' \
+              -H "Authorization: Bearer ${ghcr_token}" \
+              -H "Accept: application/vnd.oci.image.index.v1+json" \
+              "https://ghcr.io/v2/${IMAGE_GHCR#ghcr.io/}/manifests/${tag}")
+          fi
           if [ "${code}" = "200" ]; then
             echo "Image for ${tag} is already published."
             needs_build=false
           else
             needs_build=true
           fi
+          # promotion source: a stable tag whose exact commit is already an
+          # -rcN tag publishes by digest copy from Harbor (no rebuild), so
+          # the staged candidate literally becomes the release
+          source_rc=""
+          if [ "${prerelease}" = "false" ]; then
+            remote="https://github.com/${GITHUB_REPOSITORY}"
+            stable_sha=$(git ls-remote "${remote}" "refs/tags/${tag}^{}" | awk '{print $1}')
+            if [ -n "${stable_sha}" ]; then
+              source_rc=$(git ls-remote "${remote}" "refs/tags/${tag}-rc*" \
+                | awk -v sha="${stable_sha}" '$1 == sha {
+                      sub("refs/tags/", "", $2); sub(/\^\{\}$/, "", $2); print $2 }' \
+                | sort -V | tail -n 1)
+            fi
+            [ -n "${source_rc}" ] && echo "Stable ${tag} == candidate ${source_rc}: publishing by promotion."
+          fi
           {
             echo "tag=${tag}"
             echo "app_version=${app_version}"
             echo "needs_build=${needs_build}"
+            echo "is_prerelease=${prerelease}"
+            echo "source_rc=${source_rc}"
           } >> "$GITHUB_OUTPUT"
         shell: bash
 
@@ -98,7 +166,8 @@ jobs:
     if: >-
       github.event_name == 'pull_request' ||
       github.event_name == 'workflow_dispatch' ||
-      needs.check-new-tag.outputs.needs_build == 'true'
+      (needs.check-new-tag.outputs.needs_build == 'true' &&
+       needs.check-new-tag.outputs.source_rc == '')
     permissions:
       packages: write   # pushes the intermediate -amd64/-arm64 to ghcr under GITHUB_TOKEN
     strategy:
@@ -129,6 +198,14 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Login to private Harbor (candidate build)
+        if: github.event_name != 'pull_request' && needs.check-new-tag.outputs.is_prerelease == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ vars.PVTHUB_HOSTNAME }}
+          username: ${{ vars.PVTHUB_USERNAME }}
+          password: ${{ secrets.PVTHUB_TOKEN }}
 
       - name: Compose build args
         id: args
@@ -187,8 +264,13 @@ jobs:
         run: |
           set -euo pipefail
           TAG="${{ steps.args.outputs.tag }}"
-          docker push "$IMAGE:$TAG-${{ matrix.arch }}"
-          docker push "$IMAGE_GHCR:$TAG-${{ matrix.arch }}"
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "${{ needs.check-new-tag.outputs.is_prerelease }}" = "true" ]; then
+            # candidate: the private Harbor is the only destination
+            docker push "$IMAGE_PVTHUB:$TAG-${{ matrix.arch }}"
+          else
+            docker push "$IMAGE:$TAG-${{ matrix.arch }}"
+            docker push "$IMAGE_GHCR:$TAG-${{ matrix.arch }}"
+          fi
 
   publish:
     needs: [check-new-tag, build]
@@ -198,20 +280,30 @@ jobs:
       packages: write
     steps:
       - name: Login to Docker Hub
+        if: needs.check-new-tag.outputs.is_prerelease != 'true'
         uses: docker/login-action@v4
         with:
           username: ${{ vars.DOCKERHUB_USER || 'wuwux' }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Login to ghcr.io
+        if: needs.check-new-tag.outputs.is_prerelease != 'true'
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Login to private Harbor
-        if: vars.PVTHUB_HOSTNAME != ''
+      - name: Login to private Harbor (candidate / promotion source)
+        if: needs.check-new-tag.outputs.is_prerelease == 'true' || needs.check-new-tag.outputs.source_rc != ''
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ vars.PVTHUB_HOSTNAME }}
+          username: ${{ vars.PVTHUB_USERNAME }}
+          password: ${{ secrets.PVTHUB_TOKEN }}
+
+      - name: Login to private Harbor (best-effort mirror)
+        if: needs.check-new-tag.outputs.is_prerelease != 'true' && needs.check-new-tag.outputs.source_rc == '' && vars.PVTHUB_HOSTNAME != ''
         continue-on-error: true   # best-effort
         uses: docker/login-action@v4
         with:
@@ -220,6 +312,12 @@ jobs:
           password: ${{ secrets.PVTHUB_TOKEN }}
 
       - name: Compose multi-arch manifest
+        # manual dispatch always composes the sha-xxx tags it just built;
+        # a tag push of a stable revision composes unless it is a promotion
+        if: >-
+          needs.check-new-tag.outputs.is_prerelease != 'true' &&
+          (github.event_name == 'workflow_dispatch' ||
+           needs.check-new-tag.outputs.source_rc == '')
         run: |
           set -euo pipefail
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then TAG="${GITHUB_REF_NAME}"; else TAG="sha-${GITHUB_SHA::12}"; fi
@@ -246,8 +344,55 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Publish candidate manifest (private Harbor)
+        if: github.event_name == 'push' && needs.check-new-tag.outputs.is_prerelease == 'true'
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          # candidates never move latest, in any registry
+          docker buildx imagetools create \
+            -t "$IMAGE_PVTHUB:$TAG" \
+            "$IMAGE_PVTHUB:$TAG-amd64" "$IMAGE_PVTHUB:$TAG-arm64"
+          {
+            echo "## Result"
+            echo '```'
+            docker buildx imagetools inspect "$IMAGE_PVTHUB:$TAG"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
+
+      - name: Promote candidate to stable (digest copy)
+        if: >-
+          github.event_name == 'push' &&
+          needs.check-new-tag.outputs.is_prerelease != 'true' &&
+          needs.check-new-tag.outputs.source_rc != ''
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          RC="${{ needs.check-new-tag.outputs.source_rc }}"
+          # no rebuild: the candidate arch tags in Harbor become the stable
+          # image everywhere, byte-identical to what staging verified
+          docker buildx imagetools create \
+            -t "$IMAGE:$TAG" -t "$IMAGE:latest" \
+            -t "$IMAGE_GHCR:$TAG" -t "$IMAGE_GHCR:latest" \
+            -t "$IMAGE_PVTHUB:$TAG" -t "$IMAGE_PVTHUB:latest" \
+            "$IMAGE_PVTHUB:$RC-amd64" "$IMAGE_PVTHUB:$RC-arm64"
+          {
+            echo "## Result"
+            echo '```'
+            docker buildx imagetools inspect "$IMAGE:$TAG"
+            echo '```'
+            echo '```'
+            docker buildx imagetools inspect "$IMAGE_GHCR:$TAG"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
+
       - name: Publish private registry manifest (best-effort)
-        if: vars.PVTHUB_HOSTNAME != ''
+        if: >-
+          vars.PVTHUB_HOSTNAME != '' &&
+          needs.check-new-tag.outputs.is_prerelease != 'true' &&
+          needs.check-new-tag.outputs.source_rc == ''
         continue-on-error: true   # a private registry failure does not take publish/release down
         run: |
           set -euo pipefail
@@ -282,23 +427,47 @@ jobs:
           TAG: ${{ needs.check-new-tag.outputs.tag }}
           IMAGE: ${{ env.IMAGE }}
           IMAGE_GHCR: ${{ env.IMAGE_GHCR }}
+          IMAGE_PVTHUB: ${{ env.IMAGE_PVTHUB }}
+          SOURCE_RC: ${{ needs.check-new-tag.outputs.source_rc }}
         run: |
           set -euo pipefail
+          pre=false
+          case "$TAG" in *-rc[0-9]*) pre=true ;; esac
           # unquoted heredoc: the $ variables must expand, while the markdown
           # backticks are escaped, or bash would run them as command
           # substitutions
-          cat > notes.md <<EOF
+          if [ "$pre" = "true" ]; then
+            cat > notes.md <<EOF
+          Roundcube Webmail \`${TAG%%-*}\` (image revision \`${TAG}\`, pre-release) — multi-arch amd64+arm64.
+
+          Container images for this build:
+          - Private Harbor: \`${IMAGE_PVTHUB}:${TAG}\`
+
+          No public artifacts: candidates are not published to Docker Hub or
+          ghcr.io; the public registries receive the stable tag only.
+          EOF
+          else
+            cat > notes.md <<EOF
           Roundcube Webmail \`${TAG%%-*}\` (image revision \`${TAG}\`) — multi-arch amd64+arm64.
 
           Container images for this release:
           - Docker Hub: \`docker.io/${IMAGE}:${TAG}\` · \`docker.io/${IMAGE}:latest\`
           - GitHub Container Registry: \`${IMAGE_GHCR}:${TAG}\` · \`${IMAGE_GHCR}:latest\`
           EOF
-          # changelog since the previous tag, as in Wu-Wu/statickit: subjects
-          # are printed verbatim via git log --pretty (no eval, no heredoc),
-          # so no commit subject can expand or inject into the notes
+            if [ -n "${SOURCE_RC:-}" ]; then
+              printf '%s\n' "" "Published by promotion of \`${SOURCE_RC}\`: the release image is the staged candidate, digest-identical." >> notes.md
+            fi
+          fi
+          # changelog: a candidate is since the previous tag (candidate or
+          # stable); a stable release is since the previous stable tag, so
+          # its notes absorb the candidate notes as a superset
           commit=$(git rev-list -n1 "${TAG}")
-          prev=$(git describe --tags --abbrev=0 "${commit}^" 2>/dev/null || true)
+          if [ "$pre" = "true" ]; then
+            prev=$(git describe --tags --abbrev=0 "${commit}^" 2>/dev/null || true)
+          else
+            prev=$(git tag --merged "${commit}^" \
+                   | grep -vE -- '-rc[0-9]+$' | sort -V | tail -n 1 || true)
+          fi
           if [ -n "$prev" ]; then
             printf '%s\n' "" "## Changes since \`$prev\`" "" >> notes.md
             git log --no-merges --pretty=format:'- %s (%h)' "${prev}..${commit}" >> notes.md
@@ -307,10 +476,12 @@ jobs:
             git log --no-merges --pretty=format:'- %s (%h)' "${commit}" >> notes.md
           fi
           printf '\n' >> notes.md
+          pre_flag=()
+          if [ "$pre" = "true" ]; then pre_flag=(--prerelease); fi
           # explicit -R: harmless with a checkout, required without one
           if gh release view "${TAG}" -R "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            gh release edit "${TAG}" -R "${GITHUB_REPOSITORY}" --notes-file notes.md
+            gh release edit "${TAG}" -R "${GITHUB_REPOSITORY}" "${pre_flag[@]+"${pre_flag[@]}"}" --notes-file notes.md
           else
-            gh release create "${TAG}" -R "${GITHUB_REPOSITORY}" --title "${TAG}" --notes-file notes.md
+            gh release create "${TAG}" -R "${GITHUB_REPOSITORY}" --title "${TAG}" "${pre_flag[@]+"${pre_flag[@]}"}" --notes-file notes.md
           fi
         shell: bash

@@ -155,6 +155,10 @@ volumes are removed on teardown, so the 2FA state tests flip does not leak.
 
 Pushing a version tag (e.g. `1.6.22-re4`) triggers the workflow: it builds the
 multi-arch image, pushes it to `ghcr.io` and creates the GitHub release. A
+`<roundcube-version>-re<N>-rc<M>` candidate tag stages the build in a private
+registry only: no public images are pushed, `latest` is untouched, and the
+GitHub release is flagged as a prerelease. A stable tag cut on the candidate's
+commit then publishes that same image by digest, without a rebuild. A
 daily schedule re-checks for tags that were missed, and pull requests build
 the image without publishing. A separate tests workflow runs the smoke suite
 on every pull request and the full matrix + bats suite on `main` pushes and
