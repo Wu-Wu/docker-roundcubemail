@@ -8,13 +8,13 @@ name: Build and Release
 # and variable DOCKERHUB_USER (namespace on hub.docker.com). The login is
 # kept as a variable on purpose: Actions masks any registered secret value
 # as *** everywhere, including the image names in the step summary.
-# Optional (private registry behind docker_auth): variables
-# CRXHUB_HOSTNAME/CRXHUB_USERNAME + secret CRXHUB_PASSWORD. publish pushes
-# there multi-arch manifests only (<tag>/latest; the sources are the ghcr
-# arch tags), and it is deliberately not mentioned in the step summary or
-# the release notes. This is best-effort: a private registry failure yields
-# a ::warning::/red step and does not take the pipeline down. An empty
-# CRXHUB_HOSTNAME skips the private steps.
+# Optional (private Harbor): variables PVTHUB_HOSTNAME/PVTHUB_USERNAME +
+# secret PVTHUB_TOKEN. publish pushes there multi-arch manifests only
+# (<tag>/latest; the sources are the ghcr arch tags), and it is deliberately
+# not mentioned in the step summary or the release notes. This is
+# best-effort: a private registry failure yields a ::warning::/red step and
+# does not take the pipeline down. An empty PVTHUB_HOSTNAME skips the
+# private steps.
 # PRs build without publishing; the daily schedule insures tags missed by
 # the push event (needs_build=false when the tag's image is already in ghcr).
 
@@ -41,8 +41,8 @@ env:
   # sync point with the Dockerfile: the alpine-N base drives the php-N
   # package line; upgrading the base changes only this variable
   PHP_BIN: /usr/bin/php85
-  # empty CRXHUB_HOSTNAME -> empty string -> the private steps are skipped
-  IMAGE_CRXHUB: ${{ vars.CRXHUB_HOSTNAME != '' && format('{0}/utils/roundcubemail', vars.CRXHUB_HOSTNAME) || '' }}
+  # empty PVTHUB_HOSTNAME -> empty string -> the private steps are skipped
+  IMAGE_PVTHUB: ${{ vars.PVTHUB_HOSTNAME != '' && format('{0}/ci-roundcubemail/roundcubemail', vars.PVTHUB_HOSTNAME) || '' }}
 
 jobs:
   check-new-tag:
@@ -210,14 +210,14 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Login to private registry
-        if: vars.CRXHUB_HOSTNAME != ''
+      - name: Login to private Harbor
+        if: vars.PVTHUB_HOSTNAME != ''
         continue-on-error: true   # best-effort
         uses: docker/login-action@v4
         with:
-          registry: ${{ vars.CRXHUB_HOSTNAME }}
-          username: ${{ vars.CRXHUB_USERNAME }}
-          password: ${{ secrets.CRXHUB_PASSWORD }}
+          registry: ${{ vars.PVTHUB_HOSTNAME }}
+          username: ${{ vars.PVTHUB_USERNAME }}
+          password: ${{ secrets.PVTHUB_TOKEN }}
 
       - name: Compose multi-arch manifest
         run: |
@@ -247,18 +247,18 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish private registry manifest (best-effort)
-        if: vars.CRXHUB_HOSTNAME != ''
+        if: vars.PVTHUB_HOSTNAME != ''
         continue-on-error: true   # a private registry failure does not take publish/release down
         run: |
           set -euo pipefail
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then TAG="${GITHUB_REF_NAME}"; else TAG="sha-${GITHUB_SHA::12}"; fi
-          # only multi-arch manifests go to crx; the sources are the ghcr
-          # arch tags, blobs are copied cross-registry - crx has no separate
-          # -amd64/-arm64 tags
+          # only multi-arch manifests go to the private Harbor; the sources
+          # are the ghcr arch tags, blobs are copied cross-registry - the
+          # Harbor target has no separate -amd64/-arm64 tags
           latest=()
-          if [[ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]]; then latest=(-t "$IMAGE_CRXHUB:latest"); fi
+          if [[ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]]; then latest=(-t "$IMAGE_PVTHUB:latest"); fi
           docker buildx imagetools create \
-            -t "$IMAGE_CRXHUB:$TAG" "${latest[@]}" \
+            -t "$IMAGE_PVTHUB:$TAG" "${latest[@]}" \
             "$IMAGE_GHCR:$TAG-amd64" "$IMAGE_GHCR:$TAG-arm64"
         shell: bash
 

@@ -1,8 +1,8 @@
 VERSION ?= 1.6.22
 SUFFIX ?= re4
 
-REGISTRY ?= cr.v.zyxmasta.net
-REPOSITORY ?= utils
+REGISTRY ?= harbor.v.zyxmasta.net
+REPOSITORY ?= ci-roundcubemail
 PROJECT ?= roundcubemail
 PLATFORM ?= linux/amd64,linux/arm64
 
@@ -19,7 +19,7 @@ BUILD_ARGS += --build-arg BUILD_REVISION=$(REV_ID)
 
 build:
 	@echo "IMAGE: $(IMAGE)"
-	@docker buildx build -D -t $(IMAGE) --platform $(PLATFORM) --push $(BUILD_ARGS) .
+	@docker build -t $(IMAGE) $(BUILD_ARGS) .
 
 # --- tests (see tests/README.md) ------------------------------------------------
 TEST_IMAGE ?= rc-test:local
