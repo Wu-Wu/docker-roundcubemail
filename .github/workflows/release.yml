@@ -278,13 +278,18 @@ jobs:
             image --quiet --scanners vuln --severity HIGH,CRITICAL --format json \
             "$IMAGE_GHCR:${{ steps.args.outputs.tag }}-${{ matrix.arch }}" \
             > trivy.json
+          findings=$(jq '[.Results[]?.Vulnerabilities[]?] | length' trivy.json)
           {
-            echo "## Trivy (${{ matrix.arch }}): $(jq '[.Results[]?.Vulnerabilities[]?] | length' trivy.json) HIGH+CRITICAL finding(s)"
-            echo '```'
-            jq -r '.Results[]?.Vulnerabilities[]?
-                   | "\(.Severity) \(.PkgName) \(.InstalledVersion) -> \(.FixedVersion // "no fix") (\(.VulnerabilityID))"' \
-              trivy.json | sort
-            echo '```'
+            echo "## Trivy (${{ matrix.arch }}): ${findings} HIGH+CRITICAL finding(s)"
+            if [ "${findings}" = "0" ]; then
+              echo "All clear: no HIGH or CRITICAL vulnerabilities found."
+            else
+              echo '```'
+              jq -r '.Results[]?.Vulnerabilities[]?
+                     | "\(.Severity) \(.PkgName) \(.InstalledVersion) -> \(.FixedVersion // "no fix") (\(.VulnerabilityID))"' \
+                trivy.json | sort
+              echo '```'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Push (native ${{ matrix.arch }})
