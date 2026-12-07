@@ -162,4 +162,6 @@ commit then publishes that same image by digest, without a rebuild. A
 daily schedule re-checks for tags that were missed, and pull requests build
 the image without publishing. A separate tests workflow runs the smoke suite
 on every pull request and the full matrix + bats suite on `main` pushes and
-nightly (`make` targets as above).
+nightly (`make` targets as above). An optional Trivy vulnerability scan of
+each freshly built image (report-only, findings land in the run summary) is
+enabled by setting the repository Actions variable `TRIVY_SCAN` to `true`.

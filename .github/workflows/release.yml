@@ -259,6 +259,39 @@ jobs:
             'exit(is_file("/app/www/src/index.php") && is_dir("/app/www/src/program") ? 0 : 1);'
           echo "smoke ok on ${{ matrix.arch }}"
 
+      - name: Trivy vulnerability scan
+        # opt-in: set the repository Actions variable TRIVY_SCAN to "true"
+        # (Settings -> Secrets and variables -> Actions -> Variables)
+        if: vars.TRIVY_SCAN == 'true'
+        run: |
+          set -euo pipefail
+          # the scanner is pinned by digest, not by tag: in March 2026 both
+          # the trivy GitHub Action tags and one released trivy binary were
+          # supply-chained, so neither a mutable tag nor the action itself is
+          # trusted. report-only: no --exit-code, the step never blocks.
+          cache_dir=$(mktemp -d)
+          docker run --rm \
+            -e TRIVY_DB_REPOSITORY=public.ecr.aws/aquasecurity/trivy-db:2 \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$cache_dir:/root/.cache/trivy" \
+            ghcr.io/aquasecurity/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+            image --quiet --scanners vuln --severity HIGH,CRITICAL --format json \
+            "$IMAGE_GHCR:${{ steps.args.outputs.tag }}-${{ matrix.arch }}" \
+            > trivy.json
+          findings=$(jq '[.Results[]?.Vulnerabilities[]?] | length' trivy.json)
+          {
+            echo "## Trivy (${{ matrix.arch }}): ${findings} HIGH+CRITICAL finding(s)"
+            if [ "${findings}" = "0" ]; then
+              echo "All clear: no HIGH or CRITICAL vulnerabilities found."
+            else
+              echo '```'
+              jq -r '.Results[]?.Vulnerabilities[]?
+                     | "\(.Severity) \(.PkgName) \(.InstalledVersion) -> \(.FixedVersion // "no fix") (\(.VulnerabilityID))"' \
+                trivy.json | sort
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Push (native ${{ matrix.arch }})
         if: github.event_name != 'pull_request'
         run: |
