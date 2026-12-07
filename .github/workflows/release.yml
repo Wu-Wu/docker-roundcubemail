@@ -454,6 +454,12 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -509,6 +515,66 @@ jobs:
             git log --no-merges --pretty=format:'- %s (%h)' "${commit}" >> notes.md
           fi
           printf '\n' >> notes.md
+          # apk package drift vs the previous stable image: the point of an
+          # -reN revision is fresh base packages, so spell out in the notes
+          # what actually moved. Best-effort on purpose: a failed pull (hub
+          # rate limit) degrades to an explicit note plus a warning instead of
+          # killing a release whose images are already published everywhere.
+          if [ "$pre" = "false" ] && [ -n "$prev" ]; then
+            new_img="${IMAGE}:${TAG}"
+            old_img="${IMAGE}:${prev}"
+            if docker pull -q --platform linux/amd64 "$new_img" >/dev/null && \
+               docker pull -q --platform linux/amd64 "$old_img" >/dev/null; then
+              apk_inv() { docker run --rm --platform linux/amd64 --entrypoint apk "$1" info -v; }
+              apk_inv "$old_img" > /tmp/pkg-old.txt
+              apk_inv "$new_img" > /tmp/pkg-new.txt
+              PREV="$prev" python3 - >> notes.md <<'PY'
+          import os
+
+          def split(pkg):
+              # apk convention: the name ends at the first '-' followed by a
+              # digit, so php83-redis-6.1.0-r0 parses as php83-redis 6.1.0-r0
+              for i, ch in enumerate(pkg):
+                  if ch == '-' and i + 1 < len(pkg) and pkg[i + 1].isdigit():
+                      return pkg[:i], pkg[i + 1:]
+              return pkg, ''
+
+          def load(path):
+              inv = {}
+              for line in open(path):
+                  line = line.strip()
+                  if line:
+                      name, ver = split(line)
+                      inv[name] = ver
+              return inv
+
+          old, new = load('/tmp/pkg-old.txt'), load('/tmp/pkg-new.txt')
+          changed = [f"- {k}: `{old[k]}` -> `{new[k]}`" for k in sorted(new) if k in old and new[k] != old[k]]
+          added = [f"- {k}: `{new[k]}` (new)" for k in sorted(new) if k not in old]
+          removed = [f"- {k}: `{old[k]}` (dropped)" for k in sorted(old) if k not in new]
+          print(f"## Package drift vs `{os.environ['PREV']}`")
+          print()
+          if not (changed or added or removed):
+              print("All clear: the apk inventory is identical to the previous image.")
+          else:
+              total = len(changed) + len(added) + len(removed)
+              print("<details>")
+              print(f"<summary>{total} package change(s): {len(changed)} updated, "
+                    f"{len(added)} added, {len(removed)} removed</summary>")
+              print()
+              for title, rows in (("Updated", changed), ("Added", added), ("Removed", removed)):
+                  if rows:
+                      print(f"**{title}**")
+                      print()
+                      print("\n".join(rows))
+                      print()
+              print("</details>")
+          PY
+          else
+            echo "::warning::package drift report skipped: docker pull failed"
+            printf '\n## Package drift\n\nReport unavailable: pulling the images failed (registry rate limit?).\n' >> notes.md
+          fi
+          fi
           pre_flag=()
           if [ "$pre" = "true" ]; then pre_flag=(--prerelease); fi
           # explicit -R: harmless with a checkout, required without one
