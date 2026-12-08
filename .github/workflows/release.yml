@@ -568,9 +568,11 @@ jobs:
               return inv
 
           old, new = load('/tmp/pkg-old.txt'), load('/tmp/pkg-new.txt')
-          changed = [f"- {k}: `{old[k]}` -> `{new[k]}`" for k in sorted(new) if k in old and new[k] != old[k]]
-          added = [f"- {k}: `{new[k]}` (new)" for k in sorted(new) if k not in old]
-          removed = [f"- {k}: `{old[k]}` (dropped)" for k in sorted(old) if k not in new]
+          # (name, before, after); None means the package is absent on
+          # that side and renders as an em dash in the table
+          changed = [(k, old[k], new[k]) for k in sorted(new) if k in old and new[k] != old[k]]
+          added = [(k, None, new[k]) for k in sorted(new) if k not in old]
+          removed = [(k, old[k], None) for k in sorted(old) if k not in new]
           print(f"## Package drift vs `{os.environ['PREV']}`")
           print()
           if not (changed or added or removed):
@@ -581,12 +583,17 @@ jobs:
               print(f"<summary>{total} package change(s): {len(changed)} updated, "
                     f"{len(added)} added, {len(removed)} removed</summary>")
               print()
-              for title, rows in (("Updated", changed), ("Added", added), ("Removed", removed)):
-                  if rows:
-                      print(f"**{title}**")
-                      print()
-                      print("\n".join(rows))
-                      print()
+              print("| Package | Before | After |")
+              print("| --- | --- | --- |")
+              def cell(v):
+                  return f"`{v}`" if v is not None else "\u2014"
+              # one row per change, grouped updated -> added -> removed,
+              # alphabetical within a group; a blank line after the last row
+              # is required or the renderer keeps the table open and the
+              # </details> tag stops closing the block
+              for name, before, after in changed + added + removed:
+                  print(f"| `{name}` | {cell(before)} | {cell(after)} |")
+              print()
               print("</details>")
           PY
           else
