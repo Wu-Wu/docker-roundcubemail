@@ -10,6 +10,7 @@ during the image build.
 ## Images
 
 - Registry: [`ghcr.io/wu-wu/roundcubemail`](https://github.com/Wu-Wu/docker-roundcubemail/pkgs/container/roundcubemail)
+- Docker Hub mirror: [`docker.io/wuwux/roundcubemail`](https://hub.docker.com/r/wuwux/roundcubemail)
 - Tags: `<roundcube-version>-re<N>` (e.g. `1.6.22-re4`) plus `latest`
 - Architectures: `linux/amd64`, `linux/arm64`
 
@@ -124,8 +125,13 @@ docker exec <container> bin/update_extra_plugins.sh
 ## Building locally
 
 ```
-make build REGISTRY=<your-registry> REPOSITORY=<repo>   # buildx multi-arch + push
+make build REGISTRY=<your-registry> REPOSITORY=<repo>   # local single-arch image build
 ```
+
+`make build` runs a plain `docker build` for the host architecture and pushes
+nothing; multi-arch builds and publishing are what the CI/CD workflow below
+does. The default `REGISTRY`/`REPOSITORY` point at the maintainer's private
+registry, so override them (as above) for your own builds.
 
 A plain `docker build .` also works. Build args: `APP_VERSION` (Roundcube
 release to install, e.g. `1.6.22`; empty means "latest release"),
@@ -154,16 +160,15 @@ volumes are removed on teardown, so the 2FA state tests flip does not leak.
 ## CI/CD
 
 Pushing a version tag (e.g. `1.6.22-re4`) triggers the workflow: it builds the
-multi-arch image, pushes it to `ghcr.io` and creates the GitHub release. A
-`<roundcube-version>-re<N>-rc<M>` candidate tag stages the build in a private
-registry only: no public images are pushed, `latest` is untouched, and the
-GitHub release is flagged as a prerelease. A stable tag cut on the candidate's
-commit then publishes that same image by digest, without a rebuild. A
-daily schedule re-checks for tags that were missed, and pull requests build
-the image without publishing. A separate tests workflow runs the smoke suite
-on every pull request and the full matrix + bats suite on `main` pushes and
-nightly (`make` targets as above). An optional Trivy vulnerability scan of
-each freshly built image (report-only, findings land in the run summary) is
-enabled by setting the repository Actions variable `TRIVY_SCAN` to `true`. The notes of a stable release also carry a collapsed apk
-package drift report: the image's package inventory compared against the
-previous stable image (updated, added and removed packages).
+multi-arch image, pushes it to `ghcr.io` and Docker Hub, and creates the GitHub release.
+A `<roundcube-version>-re<N>-rc<M>` candidate tag stages the build in a private registry
+only: no public images are pushed, `latest` is untouched, and the GitHub release is
+flagged as a prerelease. A stable tag cut on the candidate's commit then publishes that
+same image by digest, without a rebuild. A daily schedule re-checks for tags that were
+missed, and pull requests build the image without publishing. A separate tests workflow
+runs the smoke suite on every pull request and the full matrix + bats suite on `main`
+pushes and nightly (`make` targets as above). An optional Trivy vulnerability scan of
+each freshly built image (report-only, findings land in the run summary) is enabled by
+setting the repository Actions variable `TRIVY_SCAN` to `true`. The notes of a stable
+release also carry a collapsed apk package drift report: the image's package inventory
+compared against the previous stable image (updated, added and removed packages).

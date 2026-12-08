@@ -9,9 +9,11 @@ PR.
 - Docker (with buildx) and `make`; for the end-to-end suite additionally
   `bats` and `oathtool` (`brew install bats-core oathtool`).
 - Local build: `docker build .` works; `make build REGISTRY=… REPOSITORY=…`
-  does buildx multi-arch + push. Always pass `APP_VERSION` through the
-  Makefile — a bare build without it resolves the *latest* upstream
-  Roundcube and is not what the tests expect.
+  builds one local image for the host architecture (the default
+  `REGISTRY`/`REPOSITORY` are the maintainer's private registry — override
+  them). Multi-arch builds and pushing are done by the CI/CD workflow.
+  Always pass `APP_VERSION` through the Makefile — a bare build without it
+  resolves the *latest* upstream Roundcube and is not what the tests expect.
 
 ## Testing
 
