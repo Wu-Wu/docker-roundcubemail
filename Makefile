@@ -1,5 +1,5 @@
 VERSION ?= 1.6.22
-SUFFIX ?= re4
+SUFFIX ?= re5
 
 REGISTRY ?= harbor.v.zyxmasta.net
 REPOSITORY ?= ci-roundcubemail

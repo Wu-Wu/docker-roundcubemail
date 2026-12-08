@@ -13,7 +13,7 @@ body:
     attributes:
       label: Image tag and digest
       description: "`docker inspect --format '{{.Image}}' <container>` gives the digest"
-      placeholder: "1.6.22-re4 / sha256:…"
+      placeholder: "1.6.22-re5 / sha256:…"
     validations:
       required: true
   - type: dropdown

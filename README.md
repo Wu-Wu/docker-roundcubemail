@@ -11,7 +11,7 @@ during the image build.
 
 - Registry: [`ghcr.io/wu-wu/roundcubemail`](https://github.com/Wu-Wu/docker-roundcubemail/pkgs/container/roundcubemail)
 - Docker Hub mirror: [`docker.io/wuwux/roundcubemail`](https://hub.docker.com/r/wuwux/roundcubemail)
-- Tags: `<roundcube-version>-re<N>` (e.g. `1.6.22-re4`) plus `latest`
+- Tags: `<roundcube-version>-re<N>` (e.g. `1.6.22-re5`) plus `latest`
 - Architectures: `linux/amd64`, `linux/arm64`
 
 The `-re<N>` suffix is a revision of the image itself: bumping it rebuilds the
@@ -159,7 +159,7 @@ volumes are removed on teardown, so the 2FA state tests flip does not leak.
 
 ## CI/CD
 
-Pushing a version tag (e.g. `1.6.22-re4`) triggers the workflow: it builds the
+Pushing a version tag (e.g. `1.6.22-re5`) triggers the workflow: it builds the
 multi-arch image, pushes it to `ghcr.io` and Docker Hub, and creates the GitHub release.
 A `<roundcube-version>-re<N>-rc<M>` candidate tag stages the build in a private registry
 only: no public images are pushed, `latest` is untouched, and the GitHub release is
