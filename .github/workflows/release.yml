@@ -455,9 +455,15 @@ jobs:
 
   release:
     needs: [check-new-tag, publish]
+    # run once the images are out: a fresh build or a promotion digest-copy
+    # both publish through `publish`; needs_build alone is not enough for a
+    # promotion re-run, where the stable tag may already answer 200 in ghcr
     if: >-
       github.event_name != 'pull_request' &&
-      needs.check-new-tag.outputs.needs_build == 'true'
+      !cancelled() &&
+      needs.publish.result == 'success' &&
+      (needs.check-new-tag.outputs.needs_build == 'true' ||
+       needs.check-new-tag.outputs.source_rc != '')
     runs-on: ubuntu-latest
     permissions:
       contents: write
