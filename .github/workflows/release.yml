@@ -310,7 +310,17 @@ jobs:
 
   publish:
     needs: [check-new-tag, build]
-    if: github.event_name != 'pull_request'
+    # a skipped build normally skips publish (implicit success() on the
+    # dependency) — but on the promotion path the build is intentionally
+    # skipped and publish must still run to copy the staged candidate out
+    # of Harbor; any other build skip (image already published) keeps
+    # skipping publish exactly as before
+    if: >-
+      github.event_name != 'pull_request' &&
+      !cancelled() &&
+      (needs.build.result == 'success' ||
+       (needs.build.result == 'skipped' &&
+        needs.check-new-tag.outputs.source_rc != ''))
     runs-on: ubuntu-24.04
     permissions:
       packages: write
