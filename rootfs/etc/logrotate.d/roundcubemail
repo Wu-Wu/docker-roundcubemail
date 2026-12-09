@@ -1,0 +1,13 @@
+# Roundcube app logs (userlogins.log, sendmail.log, errors.log) written by the
+# file log driver into /config/log/roundcubemail. Roundcube opens the log file
+# on every write, so no reload signal is needed after rotation.
+/config/log/roundcubemail/*.log {
+    weekly
+    rotate 3
+    compress
+    delaycompress
+    nodateext
+    notifempty
+    missingok
+    su abc abc
+}

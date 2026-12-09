@@ -1,0 +1,17 @@
+# Override of the base-image stanza: same policy, but keep 5 archived
+# generations instead of 14. The postrotate HUP is required so nginx
+# reopens its log files instead of writing to the rotated inode.
+/config/log/nginx/*.log {
+    weekly
+    rotate 5
+    compress
+    delaycompress
+    nodateext
+    notifempty
+    missingok
+    sharedscripts
+    postrotate
+            s6-svc -1 /run/service/svc-nginx
+    endscript
+    su abc abc
+}
