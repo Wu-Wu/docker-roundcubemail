@@ -62,6 +62,9 @@ RUN \
 # layer 3: roundcube itself — the only layer that rebuilds on an app version bump
 COPY keys/roundcube-devs.asc /tmp/roundcube-devs.asc
 RUN \
+  # a promotion is a digest copy, so an -rcN candidate must already bake the
+  # stable version; rc identity lives in the image tag, not in the image
+  BUILD_VERSION="${BUILD_VERSION%-rc*}" && \
   apk add --no-cache --virtual=build-dependencies gpg gpg-agent && \
   echo "**** assert pinned signing key fingerprint ****" && \
   key_fpr=$(gpg --batch --with-colons --import-options show-only --import /tmp/roundcube-devs.asc \
