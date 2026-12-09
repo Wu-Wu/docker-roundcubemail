@@ -116,7 +116,8 @@ RUN \
     build-dependencies && \
   rm -rf \
     /tmp/* \
-    /app/www/src/installer
+    /app/www/src/installer \
+    /app/www/src/public_html/installer.php
 
 COPY rootfs/ /
 
