@@ -42,7 +42,14 @@ fi
 # root: the persisted /config/nginx copy on existing volumes keeps working.
 # Re-written on every start so a volume upgraded via installto.sh (which
 # creates public_html in the target) heals without re-initialization.
-if [[ -d /app/www/public/public_html ]]; then
+# Key the shim off the guard-stub text, not the mere existence of the
+# public_html/ directory: the 1.6.22 tarball was repackaged with a
+# forward-looking public_html/ whose index.php includes the root index.php,
+# so shimming on the directory alone would make the two files include each
+# other recursively. If the root entry point already delegates to
+# public_html/index.php (stub or our own shim), (re)write the shims.
+if [[ -d /app/www/public/public_html ]] \
+    && grep -q 'public_html/index.php' /app/www/public/index.php 2>/dev/null; then
     printf '<?php require __DIR__ . "/public_html/index.php";\n' > /app/www/public/index.php
     printf '<?php require __DIR__ . "/public_html/static.php";\n' > /app/www/public/static.php
     lsiown abc:abc /app/www/public/index.php /app/www/public/static.php
