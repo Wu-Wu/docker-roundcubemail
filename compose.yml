@@ -1,6 +1,6 @@
 services:
   roundcube:
-    image: ghcr.io/wu-wu/roundcubemail:1.6.22-re5
+    image: ghcr.io/wu-wu/roundcubemail:1.7.7-re1
     container_name: roundcube
     hostname: roundcube
     env_file:
