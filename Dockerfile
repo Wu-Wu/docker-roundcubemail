@@ -6,7 +6,11 @@ FROM ghcr.io/linuxserver/baseimage-alpine-nginx:3.24
 ARG BUILD_DATE
 ARG BUILD_VERSION
 ARG BUILD_REVISION
-ARG APP_VERSION
+# The Roundcube release to bake, pinned on purpose: a manual `docker build`
+# without --build-arg produces a reproducible image, and the upstream-watch
+# workflow reads this default as the "currently used version" anchor. CI and
+# tag-driven release builds always pass the version explicitly.
+ARG APP_VERSION="1.7.7"
 
 # fingerprint of the signing key shipped at keys/roundcube-devs.asc;
 # the build imports that file only and asserts this fingerprint,
