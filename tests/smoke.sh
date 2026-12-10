@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # smoke.sh - runtime health of the image, no external dependencies but docker.
 #
-#   SMOKE_IMAGE=rc-test:local EXPECT_VERSION=1.6.22 tests/smoke.sh
+#   SMOKE_IMAGE=rc-test:local EXPECT_VERSION=1.7.7 tests/smoke.sh
 #
 # Starts a throwaway container (sqlite DB, ephemeral volumes), waits for s6
 # init, asserts web/UI/plugin wiring, tears everything down. Exits non-zero

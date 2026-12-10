@@ -28,7 +28,7 @@ Out of scope (report upstream instead):
 
 | Version | Supported |
 | --- | --- |
-| latest `-re` of the current line (now `1.6.22-re5`, `latest`) | ✅ |
+| latest `-re` of the current line (now `1.7.7-re1`, `latest`) | ✅ |
 | older tags (`1.6.21-re2`, `1.6.16-re5`, …) | ❌ as-is, never patched |
 
 Upstream Roundcube fixes land as a new `<roundcube-version>`; image- or
