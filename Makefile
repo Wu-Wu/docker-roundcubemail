@@ -1,5 +1,5 @@
 VERSION ?= 1.7.7
-SUFFIX ?= re1
+SUFFIX ?= re2
 
 REGISTRY ?= harbor.v.zyxmasta.net
 REPOSITORY ?= ci-roundcubemail
