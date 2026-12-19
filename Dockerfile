@@ -1,5 +1,26 @@
 # syntax=docker/dockerfile:1
 
+# skin builder: the Ultimate Gmail Theme ships sources only - the deployable
+# skin/ tree (Tailwind css, bundled ui.js, subsetted fonts) is produced by its
+# npm build. Built on the native build platform: the outputs are
+# architecture-neutral assets, so one stage serves both image architectures.
+# The commit pin guards against a tag being moved upstream.
+FROM --platform=$BUILDPLATFORM node:26-alpine AS gmail-skin
+ARG GMAIL_THEME_VERSION=v0.2.0
+ARG GMAIL_THEME_COMMIT=fcfa17817d0d3670e8d42d5cd44a84985d799d0b
+RUN apk add --no-cache git && \
+    git clone --depth 1 --branch "${GMAIL_THEME_VERSION}" \
+      https://github.com/anefzaoui/roundcube-ultimate-gmail-theme /skin && \
+    cd /skin && \
+    test "$(git rev-parse HEAD)" = "${GMAIL_THEME_COMMIT}" && \
+    npm ci --no-audit --no-fund && \
+    npm run build && \
+    cp LICENSE skin/LICENSE && \
+    { echo "Ultimate Gmail Theme for Roundcube ${GMAIL_THEME_VERSION}"; \
+      echo "Source: https://github.com/anefzaoui/roundcube-ultimate-gmail-theme"; \
+      echo "Author: Ahmed Nefzaoui"; \
+      echo "License: CC BY-SA 3.0 (see LICENSE)"; } > skin/NOTICE
+
 FROM ghcr.io/linuxserver/baseimage-alpine-nginx:3.24
 
 # set arguments
@@ -125,6 +146,10 @@ RUN \
 
 COPY rootfs/ /
 
+# bundled gmail skin (built above): rides the app-fresh-app seeding/refresh
+# contract for /data/skins, like the bundled plugins do for /data/plugins
+COPY --from=gmail-skin /skin/skin/ /app/www/src/skins/gmail/
+
 VOLUME /config
 VOLUME /data
 
@@ -136,7 +161,7 @@ LABEL \
   org.opencontainers.image.version="${BUILD_VERSION}" \
   org.opencontainers.image.ref.name="${BUILD_REVISION}" \
   org.opencontainers.image.revision="${BUILD_REVISION}" \
-  org.opencontainers.image.licenses="GPL-3.0-only" \
+  org.opencontainers.image.licenses="GPL-3.0-only AND CC-BY-SA-3.0" \
   org.opencontainers.image.url="https://hub.docker.com/r/wuwux/roundcubemail" \
   org.opencontainers.image.source="https://github.com/Wu-Wu/docker-roundcubemail" \
   org.opencontainers.image.documentation="https://github.com/roundcube/roundcubemail/wiki" \

@@ -50,6 +50,7 @@ terminated by a reverse proxy in front of it.
 | `ROUNDCUBEMAIL_IMAP_URL` | `tls://localhost:143` | IMAP server, e.g. `tls://imap.example.com:143` or `ssl://imap.example.com:993`. |
 | `ROUNDCUBEMAIL_SMTP_URL` | `tls://localhost:587` | SMTP server; `smtp_user`/`smtp_pass` are bound to the login credentials (`%u`/`%p`). |
 | `ROUNDCUBEMAIL_SIEVE_URL` | `tls://localhost:4190` | ManageSieve server for sieve settings. |
+| `ROUNDCUBEMAIL_SKIN` | `elastic` | Default UI skin for new installations - any skin present under `/data/skins`, including the bundled [gmail theme](#theme). Existing `custom.inc.php` files and per-user preferences are not rewritten. |
 
 The mail configuration file is generated only if at least one of the three
 mail variables is set. The standard linuxserver variables (`PUID`, `PGID`,
@@ -73,8 +74,8 @@ On first start the container generates `/config/roundcubemail/`:
 - `db.inc.php`, `mail.inc.php` — from the environment variables above
 - `logging.inc.php` — file logging, debug enabled
 - `plugins.inc.php`, `extra.inc.php` — see [Plugins](#plugins)
-- `custom.inc.php` — image defaults (elastic skin, `temp_dir`, 2FA
-  enrollment, …)
+- `custom.inc.php` — image defaults (default skin from
+  `ROUNDCUBEMAIL_SKIN`, `temp_dir`, 2FA enrollment, …)
 
 `config.inc.php` only `include`s those files. **Existing files are never
 overwritten**, so put your own overrides into `custom.inc.php` (or a separate
@@ -121,6 +122,20 @@ with, the runtime list follows the volume):
 ```
 docker exec <container> bin/update_extra_plugins.sh
 ```
+
+## Theme
+
+The image bundles the **gmail** skin - the Ultimate Gmail Theme for
+Roundcube by Ahmed Nefzaoui
+([roundcube-ultimate-gmail-theme](https://github.com/anefzaoui/roundcube-ultimate-gmail-theme)),
+built from the pinned upstream release tag during the image build and
+shipped under `/data/skins/gmail` (license `CC BY-SA 3.0`; the license text
+and attribution ship in the skin directory as `LICENSE` and `NOTICE`).
+
+Every user can select it under **Settings → Preferences → User Interface**.
+To make it the installation default, set `ROUNDCUBEMAIL_SKIN=gmail` on a new
+installation, or put `$config['skin'] = 'gmail';` into `custom.inc.php`. The
+theme extends the bundled elastic skin and targets Roundcube 1.7.x.
 
 ## Building locally
 

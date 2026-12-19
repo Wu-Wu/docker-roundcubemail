@@ -10,7 +10,7 @@ if [[ ! -f /config/roundcubemail/custom.inc.php ]]; then
 // See details in /app/www/public/config/defaults.inc.php
 // Put additional directives here
 \$config['temp_dir'] = '/data/temp';
-\$config['skin'] = 'elastic';
+\$config['skin'] = '${ROUNDCUBEMAIL_SKIN:-elastic}';
 \$config['request_path'] = '/';
 \$config['enigma_pgp_homedir'] = '/data/enigma';
 // 2FA (twofactor_gauthenticator)
