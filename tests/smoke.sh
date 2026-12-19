@@ -64,6 +64,12 @@ done
   && pass "GET login" || fail "GET login"
 [[ "$(http_code "$BASE/skins/elastic/styles/styles.css")" == "200" ]] \
   && pass "elastic skin css" || fail "elastic skin css"
+# bundled gmail skin: built assets (gitignored upstream, produced by the
+# image build) must be served from /data/skins through the public symlink
+[[ "$(http_code "$BASE/skins/gmail/styles/styles.min.css")" == "200" ]] \
+  && pass "gmail skin css" || fail "gmail skin css"
+[[ "$(http_code "$BASE/skins/gmail/ui.min.js")" == "200" ]] \
+  && pass "gmail skin js" || fail "gmail skin js"
 
 ver="$(docker exec "$NAME" grep -m1 -oE "RCMAIL_VERSION', '[^']+'" \
         /app/www/src/program/include/iniset.php | grep -oE "[0-9.]+")"
